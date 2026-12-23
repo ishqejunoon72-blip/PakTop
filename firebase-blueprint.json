@@ -1,0 +1,248 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated PakTok user profile owned strictly by the user.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the profile owner."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User display name shown on profile and comments."
+        },
+        "handle": {
+          "type": "string",
+          "description": "Creator handle without leading @."
+        },
+        "bio": {
+          "type": "string",
+          "description": "Short optional creator biography."
+        },
+        "avatarUrl": {
+          "type": "string",
+          "description": "Optional https avatar URL from Google account."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "displayName", "handle", "createdAt", "updatedAt"]
+    },
+    "VideoPost": {
+      "title": "VideoPost",
+      "description": "Metadata for an uploaded PakTok vertical video post.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the creator who uploaded the video."
+        },
+        "creatorName": {
+          "type": "string",
+          "description": "Display name of the creator."
+        },
+        "creatorHandle": {
+          "type": "string",
+          "description": "Handle identifier of the creator."
+        },
+        "creatorAvatarKey": {
+          "type": "string",
+          "description": "Optional avatar drawable key or https photo URL."
+        },
+        "caption": {
+          "type": "string",
+          "description": "Video caption and hashtags."
+        },
+        "soundTitle": {
+          "type": "string",
+          "description": "Original sound or audio track label."
+        },
+        "locationTag": {
+          "type": "string",
+          "description": "Optional city or landmark tag."
+        },
+        "mediaType": {
+          "type": "string",
+          "enum": ["bundled_reel", "local_video", "remote_video"],
+          "description": "Source type for video playback."
+        },
+        "mediaRef": {
+          "type": "string",
+          "description": "Local file URI, bundled reel key, or remote https video URL."
+        },
+        "visibility": {
+          "type": "string",
+          "enum": ["public", "private"],
+          "description": "Feed visibility setting."
+        },
+        "likeCount": {
+          "type": "integer",
+          "description": "Total like count."
+        },
+        "commentCount": {
+          "type": "integer",
+          "description": "Total comment count."
+        },
+        "shareCount": {
+          "type": "integer",
+          "description": "Total share count."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "ownerId",
+        "creatorName",
+        "creatorHandle",
+        "caption",
+        "soundTitle",
+        "mediaType",
+        "mediaRef",
+        "visibility",
+        "likeCount",
+        "commentCount",
+        "shareCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "VideoComment": {
+      "title": "VideoComment",
+      "description": "Public comment posted on a PakTok video.",
+      "type": "object",
+      "properties": {
+        "videoId": {
+          "type": "string",
+          "description": "Target video identifier (featured reel or Firestore video ID)."
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the comment author."
+        },
+        "authorName": {
+          "type": "string",
+          "description": "Display name of the comment author."
+        },
+        "authorHandle": {
+          "type": "string",
+          "description": "Handle of the comment author."
+        },
+        "text": {
+          "type": "string",
+          "description": "Comment message body."
+        },
+        "visibility": {
+          "type": "string",
+          "enum": ["public"],
+          "description": "Always public so comments are viewable in the thread."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "videoId",
+        "ownerId",
+        "authorName",
+        "authorHandle",
+        "text",
+        "visibility",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserLike": {
+      "title": "UserLike",
+      "description": "Marker document recording that a user liked a video.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner user ID."
+        },
+        "videoId": {
+          "type": "string",
+          "description": "Liked video ID."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "videoId", "createdAt"]
+    },
+    "UserFollow": {
+      "title": "UserFollow",
+      "description": "Marker document recording that a user follows a creator.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Follower user ID."
+        },
+        "creatorKey": {
+          "type": "string",
+          "description": "Normalized creator handle identifier."
+        },
+        "creatorName": {
+          "type": "string",
+          "description": "Display name of the followed creator."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "creatorKey", "creatorName", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile documents owned strictly by userId."
+    },
+    "/users/{userId}/likes/{videoId}": {
+      "schema": { "$ref": "#/entities/UserLike" },
+      "description": "Videos liked by the user."
+    },
+    "/users/{userId}/follows/{creatorKey}": {
+      "schema": { "$ref": "#/entities/UserFollow" },
+      "description": "Creators followed by the user."
+    },
+    "/videos/{videoId}": {
+      "schema": { "$ref": "#/entities/VideoPost" },
+      "description": "Published vertical short videos and user-owned private drafts."
+    },
+    "/comments/{commentId}": {
+      "schema": { "$ref": "#/entities/VideoComment" },
+      "description": "Public comments on videos."
+    }
+  }
+}

@@ -1,0 +1,230 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Reusable Hardened Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isRecentTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+             data.handle is string && data.handle.size() >= 2 && data.handle.size() <= 40 &&
+             data.handle.matches('^[a-zA-Z0-9_\\.]+$') &&
+             (!('bio' in data) || (data.bio is string && data.bio.size() <= 160)) &&
+             (!('avatarUrl' in data) || (data.avatarUrl is string && data.avatarUrl.size() <= 500)) &&
+             data.createdAt is timestamp &&
+             data.updatedAt is timestamp;
+    }
+
+    function isValidUserLike(data, userId, videoId) {
+      return data.userId == userId &&
+             data.videoId == videoId &&
+             isValidId(videoId) &&
+             isRecentTimestamp(data.createdAt);
+    }
+
+    function isValidUserFollow(data, userId, creatorKey) {
+      return data.userId == userId &&
+             data.creatorKey == creatorKey &&
+             isValidId(creatorKey) &&
+             data.creatorName is string && data.creatorName.size() >= 1 && data.creatorName.size() <= 60 &&
+             isRecentTimestamp(data.createdAt);
+    }
+
+    function isValidVideo(data) {
+      return data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+             data.creatorName is string && data.creatorName.size() >= 1 && data.creatorName.size() <= 60 &&
+             data.creatorHandle is string && data.creatorHandle.size() >= 2 && data.creatorHandle.size() <= 40 &&
+             data.creatorHandle.matches('^[a-zA-Z0-9_\\.]+$') &&
+             (!('creatorAvatarKey' in data) || (data.creatorAvatarKey is string && data.creatorAvatarKey.size() <= 500)) &&
+             data.caption is string && data.caption.size() >= 1 && data.caption.size() <= 300 &&
+             data.soundTitle is string && data.soundTitle.size() >= 1 && data.soundTitle.size() <= 100 &&
+             (!('locationTag' in data) || (data.locationTag is string && data.locationTag.size() <= 60)) &&
+             data.mediaType in ['bundled_reel', 'local_video', 'remote_video'] &&
+             data.mediaRef is string && data.mediaRef.size() >= 1 && data.mediaRef.size() <= 1000 &&
+             data.visibility in ['public', 'private'] &&
+             data.likeCount is int && data.likeCount >= 0 &&
+             data.commentCount is int && data.commentCount >= 0 &&
+             data.shareCount is int && data.shareCount >= 0 &&
+             data.createdAt is timestamp &&
+             data.updatedAt is timestamp;
+    }
+
+    function isValidComment(data) {
+      return data.videoId is string && isValidId(data.videoId) &&
+             data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+             data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 60 &&
+             data.authorHandle is string && data.authorHandle.size() >= 2 && data.authorHandle.size() <= 40 &&
+             data.text is string && data.text.size() >= 1 && data.text.size() <= 300 &&
+             data.visibility == 'public' &&
+             data.createdAt is timestamp &&
+             data.updatedAt is timestamp;
+    }
+
+    // --- User Profile (Owner Isolated) ---
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if isSignedIn() && request.auth.uid == userId;
+
+      allow create: if isSignedIn() && isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'handle', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'handle', 'bio', 'avatarUrl', 'createdAt', 'updatedAt']) &&
+                       isRecentTimestamp(incoming().createdAt) &&
+                       isRecentTimestamp(incoming().updatedAt);
+
+      allow update: if isSignedIn() && isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isRecentTimestamp(incoming().updatedAt) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'handle', 'bio', 'avatarUrl', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+
+      // --- User Likes Subcollection (Owner Isolated via Path Wildcard) ---
+      match /likes/{videoId} {
+        allow get: if isSignedIn() && isValidId(videoId) && request.auth.uid == userId;
+        allow list: if isSignedIn() && request.auth.uid == userId;
+
+        allow create: if isSignedIn() && isValidId(videoId) &&
+                         request.auth.uid == userId &&
+                         incoming().keys().hasAll(['userId', 'videoId', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'videoId', 'createdAt']) &&
+                         isValidUserLike(incoming(), userId, videoId);
+
+        allow delete: if isSignedIn() && isValidId(videoId) && request.auth.uid == userId;
+      }
+
+      // --- User Follows Subcollection (Owner Isolated via Path Wildcard) ---
+      match /follows/{creatorKey} {
+        allow get: if isSignedIn() && isValidId(creatorKey) && request.auth.uid == userId;
+        allow list: if isSignedIn() && request.auth.uid == userId;
+
+        allow create: if isSignedIn() && isValidId(creatorKey) &&
+                         request.auth.uid == userId &&
+                         incoming().keys().hasAll(['userId', 'creatorKey', 'creatorName', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'creatorKey', 'creatorName', 'createdAt']) &&
+                         isValidUserFollow(incoming(), userId, creatorKey);
+
+        allow delete: if isSignedIn() && isValidId(creatorKey) && request.auth.uid == userId;
+      }
+    }
+
+    // --- Videos Collection (Public Feed or Owner-Private) ---
+    match /videos/{videoId} {
+      allow get: if isSignedIn() && isValidId(videoId) &&
+                    (existing().visibility == 'public' || existing().ownerId == request.auth.uid);
+
+      allow list: if isSignedIn() &&
+                     (resource.data.visibility == 'public' || resource.data.ownerId == request.auth.uid);
+
+      allow create: if isSignedIn() && isValidId(videoId) &&
+                       isValidVideo(incoming()) &&
+                       incoming().ownerId == request.auth.uid &&
+                       incoming().likeCount == 0 &&
+                       incoming().commentCount == 0 &&
+                       incoming().shareCount == 0 &&
+                       incoming().keys().hasAll([
+                         'ownerId', 'creatorName', 'creatorHandle', 'caption', 'soundTitle',
+                         'mediaType', 'mediaRef', 'visibility',
+                         'likeCount', 'commentCount', 'shareCount', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'ownerId', 'creatorName', 'creatorHandle', 'creatorAvatarKey',
+                         'caption', 'soundTitle', 'locationTag', 'mediaType', 'mediaRef',
+                         'visibility', 'likeCount', 'commentCount', 'shareCount',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       isRecentTimestamp(incoming().createdAt) &&
+                       isRecentTimestamp(incoming().updatedAt);
+
+      allow update: if isSignedIn() && isValidId(videoId) &&
+                       isValidVideo(incoming()) &&
+                       incoming().ownerId == existing().ownerId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isRecentTimestamp(incoming().updatedAt) && (
+                         // Action 1: Owner edits caption/metadata/visibility
+                         (existing().ownerId == request.auth.uid &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['caption', 'soundTitle', 'locationTag', 'visibility', 'updatedAt'])) ||
+                         // Action 2: Authenticated user toggles like counter by +/- 1 on public video
+                         (existing().visibility == 'public' &&
+                          (incoming().likeCount == existing().likeCount + 1 ||
+                           (incoming().likeCount == existing().likeCount - 1 && incoming().likeCount >= 0)) &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['likeCount', 'updatedAt'])) ||
+                         // Action 3: Authenticated user updates comment counter by +/- 1 on public video
+                         (existing().visibility == 'public' &&
+                          (incoming().commentCount == existing().commentCount + 1 ||
+                           (incoming().commentCount == existing().commentCount - 1 && incoming().commentCount >= 0)) &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['commentCount', 'updatedAt'])) ||
+                         // Action 4: Authenticated user increments share counter on public video
+                         (existing().visibility == 'public' &&
+                          incoming().shareCount == existing().shareCount + 1 &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['shareCount', 'updatedAt']))
+                       );
+
+      allow delete: if isSignedIn() && isValidId(videoId) && existing().ownerId == request.auth.uid;
+    }
+
+    // --- Public Comments Collection ---
+    match /comments/{commentId} {
+      allow get: if isSignedIn() && isValidId(commentId) &&
+                    existing().visibility == 'public';
+
+      allow list: if isSignedIn() &&
+                     resource.data.visibility == 'public';
+
+      allow create: if isSignedIn() && isValidId(commentId) &&
+                       isValidComment(incoming()) &&
+                       incoming().ownerId == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'videoId', 'ownerId', 'authorName', 'authorHandle',
+                         'text', 'visibility', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'videoId', 'ownerId', 'authorName', 'authorHandle',
+                         'text', 'visibility', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isRecentTimestamp(incoming().createdAt) &&
+                       isRecentTimestamp(incoming().updatedAt);
+
+      allow update: if isSignedIn() && isValidId(commentId) &&
+                       isValidComment(incoming()) &&
+                       existing().ownerId == request.auth.uid &&
+                       incoming().ownerId == existing().ownerId &&
+                       incoming().videoId == existing().videoId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isRecentTimestamp(incoming().updatedAt) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['text', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(commentId) && existing().ownerId == request.auth.uid;
+    }
+  }
+}
