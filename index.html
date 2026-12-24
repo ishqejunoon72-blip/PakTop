@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="ur">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PakTok</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:Arial,sans-serif}
+body{background:#000;color:#fff;overflow:hidden}
+.top{position:fixed;top:0;left:0;right:0;z-index:10;display:flex;justify-content:center;gap:25px;padding:18px;font-size:18px}
+.top b{border-bottom:3px solid #fff;padding-bottom:5px}
+.feed{height:100vh;overflow-y:scroll;scroll-snap-type:y mandatory}
+.video{height:100vh;scroll-snap-align:start;position:relative;display:flex;align-items:center;justify-content:center;font-size:90px}
+.v1{background:linear-gradient(160deg,#0a7a42,#000)}
+.v2{background:linear-gradient(160deg,#7a0a3a,#000)}
+.v3{background:linear-gradient(160deg,#0a3a7a,#000)}
+.info{position:absolute;left:15px;bottom:90px;font-size:16px;line-height:1.5}
+.info h3{font-size:20px}
+.side{position:absolute;right:12px;bottom:90px;text-align:center;font-size:28px;line-height:1.9}
+.side span{display:block;font-size:13px;margin-top:-18px}
+.bottom{position:fixed;bottom:0;left:0;right:0;z-index:10;background:#000;display:flex;justify-content:space-around;padding:12px 0 18px;font-size:13px;text-align:center}
+.plus{background:#fe2c55;border-radius:10px;padding:2px 18px;font-size:24px;color:#fff}
+button{background:none;border:0;color:#fff;font-size:34px}
+</style>
+</head>
+<body>
+<div class="top"><span>Following</span><b>For You</b></div>
+
+<div class="feed">
+  <section class="video v1">🇵🇰
+    <div class="info"><h3>@paktok</h3><p>PakTok mein khush amdeed!</p><p>🎵 Original Sound</p></div>
+    <div class="side"><button onclick="like(this)">🤍</button><span>Like</span>💬<span>0</span>↗️<span>Share</span></div>
+  </section>
+
+  <section class="video v2">🎬
+    <div class="info"><h3>@paktok</h3><p>Upar neeche swipe karo</p><p>🎵 PakTok Sound</p></div>
+    <div class="side"><button onclick="like(this)">🤍</button><span>Like</span>💬<span>0</span>↗️<span>Share</span></div>
+  </section>
+
+  <section class="video v3">⭐
+    <div class="info"><h3>@paktok</h3><p>Ye tumhari apni app hai</p><p>🎵 Original Sound</p></div>
+    <div class="side"><button onclick="like(this)">🤍</button><span>Like</span>💬<span>0</span>↗️<span>Share</span></div>
+  </section>
+</div>
+
+<div class="bottom">
+  <div>🏠<br>Home</div>
+  <div>🔍<br>Discover</div>
+  <div class="plus">+</div>
+  <div>💬<br>Inbox</div>
+  <div>👤<br>Profile</div>
+</div>
+
+<script>
+function like(btn){
+  btn.textContent = btn.textContent === "❤️" ? "🤍" : "❤️";
+}
+</script>
+</body>
+</html>
